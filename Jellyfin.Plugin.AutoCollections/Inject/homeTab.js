@@ -48,6 +48,7 @@
         document.getElementById(BUTTON_ID)?.remove();
         document.getElementById(CONTENT_ID)?.remove();
         state.renderedFor = null;
+        state.wasActive = false;
     }
 
     async function ensureTab() {
@@ -109,9 +110,13 @@
         }
         button.setAttribute('data-index', tabIndex);
 
-        if (content.classList.contains('is-active')) {
+        // Render when the tab is opened (every visit), not on every change of the page:
+        // re-creating the cards restarts their hover animation.
+        const active = content.classList.contains('is-active');
+        if (active && (!state.wasActive || state.renderedFor === null)) {
             render(content, config);
         }
+        state.wasActive = active;
     }
 
     function cardHtml(item) {
@@ -195,6 +200,10 @@
     const observer = new MutationObserver((mutations) => {
         for (const mutation of mutations) {
             const target = mutation.target;
+            // Our own cards changing (render, hover effects of the theme) is not a reason to look again.
+            if (target.closest && target.id !== CONTENT_ID && target.closest('#' + CONTENT_ID)) {
+                continue;
+            }
             if (mutation.type === 'attributes') {
                 if (target.id === CONTENT_ID && target.classList.contains('is-active')) {
                     schedule();

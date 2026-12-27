@@ -10,11 +10,11 @@
     "versions": [
       {
         "version": "1.0.2.0",
-        "changelog": "Folder collections: the folder is chosen from your Jellyfin libraries; folders outside every library are refused.",
+        "changelog": "Folder collections: the folder is chosen from your Jellyfin libraries; folders outside every library are refused. Collections tab: posters no longer bounce on hover (the tab kept re-rendering).",
         "targetAbi": "10.11.0.0",
         "sourceUrl": "https://github.com/Oreo81/jellyfin-plugin-autocollection-custom/releases/download/v1.0.2.0/autocollection-custom_1.0.2.0.zip",
-        "checksum": "133e79d29e9cce3187ed555e77670d0c",
-        "timestamp": "2026-12-27T23:02:15Z"
+        "checksum": "b5eca3c4707e591148da9312da2b1e4f",
+        "timestamp": "2026-12-27T23:07:31Z"
       },
       {
         "version": "1.0.1.0",
