@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Extensions;
 using MediaBrowser.Controller.Library;
 
 namespace Jellyfin.Plugin.AutoCollections
@@ -23,6 +24,21 @@ namespace Jellyfin.Plugin.AutoCollections
         public static IReadOnlyList<User> GetUsers(IUserManager userManager)
         {
             return userManager.GetUsers().ToList();
+        }
+
+        /// <summary>
+        /// Backport for Jellyfin 10.11: Jellyfin 12 ships GetCleanValue in Jellyfin.Extensions.
+        /// 10.11 stores Person.CleanName as the name without diacritics, lowercased, and
+        /// cleans a NameContains query the same way, so normalize the needle to match.
+        /// </summary>
+        public static string GetCleanValue(this string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return value;
+            }
+
+            return value.RemoveDiacritics().ToLowerInvariant();
         }
     }
 }
