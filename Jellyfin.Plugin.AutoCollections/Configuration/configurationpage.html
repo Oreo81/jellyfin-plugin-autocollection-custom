@@ -197,11 +197,12 @@
               <div class="verticalSection" style="margin-top: 1.5em;">
                 <h3 style="margin-bottom: 4px;">Folder Collections</h3>
                 <div class="fieldDescription" style="margin-bottom: 10px;">
-                  Each sub-folder of the folder you give becomes a collection holding every movie and
-                  series stored in it (at any depth). Example: <code>F:\4 - UNIVERS ANIME</code>, which holds
-                  the folders <code>Evangelion</code> and <code>Leijiverse</code>, gives the collections
-                  "Evangelion" and "Leijiverse". Use the path as the server sees it. Optional text can be
-                  put before and after each folder name. New sub-folders are picked up at every run.
+                  Give a folder, then tick the sub-folders that should become collections: each ticked
+                  sub-folder gives a collection holding every movie and series stored in it (at any depth).
+                  Example: in <code>F:\4 - UNIVERS ANIME</code>, ticking <code>Evangelion</code> and
+                  <code>Leijiverse</code> gives the collections "Evangelion" and "Leijiverse". Use the path as
+                  the server sees it. Optional text can be put before and after each folder name. Sub-folders
+                  added later are listed unticked: nothing becomes a collection unless you tick it.
                 </div>
                 <div id="folder-collections"></div>
                 <button
@@ -481,8 +482,77 @@
           return wrapper;
         }
 
+        // Sub-folder picker: only ticked sub-folders become collections.
+        function folderSelection(container) {
+          const boxes = container.querySelectorAll('.folder-sub-checkbox');
+          if (!boxes.length) {
+            // List not loaded (folder unreachable...): keep what was saved.
+            return container._selectedFolders.slice();
+          }
+          return Array.from(boxes).filter(function (b) { return b.checked; })
+            .map(function (b) { return b.getAttribute('data-name'); });
+        }
+
+        function loadSubFolders(container) {
+          const list = container.querySelector('.folder-sub-list');
+          const path = container.querySelector('.folder-path-input').value.trim();
+          container._selectedFolders = folderSelection(container);
+          if (!path) {
+            list.innerHTML = '<div class="preview-muted">Enter a folder path to list its sub-folders.</div>';
+            return;
+          }
+          list.innerHTML = '<div class="preview-muted">Reading the folder…</div>';
+          const mediaType = enumName(container.querySelector('.folder-media-type-select').value, MEDIA_TYPE_NAMES);
+          ApiClient.getJSON(ApiClient.getUrl('/AutoCollections/SubFolders', { path: path, mediaType: mediaType }))
+            .then(function (folders) {
+              const selected = container._selectedFolders.map(function (n) { return n.toLowerCase(); });
+              const names = folders.map(function (f) { return f.Name.toLowerCase(); });
+              const missing = container._selectedFolders.filter(function (n) { return names.indexOf(n.toLowerCase()) === -1; });
+              const rows = folders.map(function (f) {
+                return { name: f.Name, label: f.Name + '  (' + f.ItemCount + ')', checked: selected.indexOf(f.Name.toLowerCase()) !== -1, empty: f.ItemCount === 0 };
+              }).concat(missing.map(function (n) {
+                return { name: n, label: n + '  (folder not found)', checked: true, empty: true };
+              }));
+              if (!rows.length) {
+                list.innerHTML = '<div class="preview-muted">This folder has no sub-folders.</div>';
+                return;
+              }
+              list.innerHTML = '';
+              rows.forEach(function (row) {
+                const label = document.createElement('label');
+                label.className = 'folder-sub-row';
+                label.style.display = 'inline-flex';
+                label.style.alignItems = 'center';
+                label.style.width = '280px';
+                label.style.margin = '2px 10px 2px 0';
+                label.style.opacity = row.empty ? '0.6' : '1';
+                const box = document.createElement('input');
+                box.type = 'checkbox';
+                box.className = 'folder-sub-checkbox';
+                box.setAttribute('data-name', row.name);
+                box.checked = row.checked;
+                box.addEventListener('change', function () { container._selectedFolders = folderSelection(container); });
+                const text = document.createElement('span');
+                text.textContent = row.label;
+                text.style.marginLeft = '6px';
+                label.appendChild(box);
+                label.appendChild(text);
+                list.appendChild(label);
+              });
+            })
+            .catch(function () {
+              list.innerHTML = '<div class="preview-warning">Folder not found or not readable by the server.</div>';
+            });
+        }
+
+        function setAllSubFolders(container, checked) {
+          container.querySelectorAll('.folder-sub-checkbox').forEach(function (b) { b.checked = checked; });
+          container._selectedFolders = folderSelection(container);
+        }
+
         function readFolderCollection(container) {
           return {
+            SelectedFolders: folderSelection(container),
             Path: container.querySelector('.folder-path-input').value.trim(),
             NamePrefix: container.querySelector('.folder-prefix-input').value,
             NameSuffix: container.querySelector('.folder-suffix-input').value,
@@ -560,7 +630,42 @@
           ).forEach(function (c) { container.appendChild(c); });
           container.appendChild(previewButton);
           container.appendChild(removeButton);
+
+          // Sub-folder picker, under the row.
+          container._selectedFolders = (source.SelectedFolders || []).slice();
+          const picker = document.createElement('div');
+          picker.className = 'folder-sub-picker';
+          picker.style.width = '100%';
+          picker.style.marginTop = '8px';
+          const pickerHead = document.createElement('div');
+          pickerHead.style.marginBottom = '4px';
+          pickerHead.innerHTML = '<strong>Sub-folders that become collections</strong> '
+            + '<span class="preview-muted">(number of movies and series inside; new sub-folders start unticked)</span> ';
+          [['Tick all', true], ['Untick all', false], ['Reload', null]].forEach(function (action) {
+            const link = document.createElement('a');
+            link.href = '#';
+            link.textContent = action[0];
+            link.style.marginLeft = '10px';
+            link.addEventListener('click', function (e) {
+              e.preventDefault();
+              if (action[1] === null) {
+                loadSubFolders(container);
+              } else {
+                setAllSubFolders(container, action[1]);
+              }
+            });
+            pickerHead.appendChild(link);
+          });
+          const list = document.createElement('div');
+          list.className = 'folder-sub-list';
+          picker.appendChild(pickerHead);
+          picker.appendChild(list);
+          container.appendChild(picker);
           container.appendChild(panel);
+
+          container.querySelector('.folder-path-input').addEventListener('change', function () { loadSubFolders(container); });
+          container.querySelector('.folder-media-type-select').addEventListener('change', function () { loadSubFolders(container); });
+          loadSubFolders(container);
           return container;
         }
 

@@ -907,7 +907,7 @@ namespace Jellyfin.Plugin.AutoCollections
                         results.Add(new CollectionPreview
                         {
                             CollectionName = folderSource.Path,
-                            Warnings = new List<string> { "No sub-folder of this folder holds a movie or series of the library" }
+                            Warnings = new List<string> { "No ticked sub-folder holds a movie or series of the library" }
                         });
                     }
 
@@ -2467,11 +2467,38 @@ namespace Jellyfin.Plugin.AutoCollections
         // "Evangelion", holding every movie and series stored anywhere under it.
 
         /// <summary>
-        /// Lists the collections a folder source yields: one per direct sub-folder that holds
-        /// at least one library item. Returns null when the folder cannot be read, so callers
-        /// can tell "nothing there" from "drive missing".
+        /// Lists the collections a folder source yields: one per sub-folder the user ticked
+        /// that holds at least one library item. Sub-folders are never added on their own.
+        /// Returns null when the folder cannot be read, so callers can tell "nothing there"
+        /// from "drive missing".
         /// </summary>
         internal List<(string Name, List<BaseItem> Items)>? GetFolderCollections(FolderCollectionSource source)
+        {
+            var subFolders = ListSubFolders(source);
+            if (subFolders == null)
+            {
+                return null;
+            }
+
+            var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            var selected = new HashSet<string>(
+                (source.SelectedFolders ?? new List<string>()).Where(name => !string.IsNullOrWhiteSpace(name)),
+                comparer);
+
+            return subFolders
+                .Where(folder => folder.Items.Count > 0 && selected.Contains(folder.Folder))
+                .Select(folder => (
+                    ((source.NamePrefix ?? string.Empty) + folder.Folder + (source.NameSuffix ?? string.Empty)).Trim(),
+                    folder.Items))
+                .ToList();
+        }
+
+        /// <summary>
+        /// Lists every direct sub-folder of the source folder with the library items stored
+        /// under it (possibly none), for the settings page and for <see cref="GetFolderCollections"/>.
+        /// Returns null when the folder cannot be read.
+        /// </summary>
+        internal List<(string Folder, List<BaseItem> Items)>? ListSubFolders(FolderCollectionSource source)
         {
             string root;
             List<DirectoryInfo> subFolders;
@@ -2516,7 +2543,7 @@ namespace Jellyfin.Plugin.AutoCollections
                 .Where(entry => entry.Path != null && entry.Path.StartsWith(EnsureTrailingSeparator(root), comparison))
                 .ToList();
 
-            var result = new List<(string Name, List<BaseItem> Items)>();
+            var result = new List<(string Folder, List<BaseItem> Items)>();
             foreach (var folder in subFolders)
             {
                 var prefix = EnsureTrailingSeparator(folder.FullName);
@@ -2524,13 +2551,7 @@ namespace Jellyfin.Plugin.AutoCollections
                     .Where(entry => entry.Path!.StartsWith(prefix, comparison))
                     .Select(entry => entry.Item)
                     .ToList();
-                if (items.Count == 0)
-                {
-                    continue;
-                }
-
-                var name = (source.NamePrefix ?? string.Empty) + folder.Name + (source.NameSuffix ?? string.Empty);
-                result.Add((name.Trim(), DedupeMediaItems(items)));
+                result.Add((folder.Name, items.Count > 0 ? DedupeMediaItems(items) : items));
             }
 
             return result;

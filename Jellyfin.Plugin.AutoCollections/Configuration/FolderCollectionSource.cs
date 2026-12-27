@@ -1,10 +1,12 @@
+using System.Collections.Generic;
+
 namespace Jellyfin.Plugin.AutoCollections.Configuration
 {
     /// <summary>
-    /// A folder whose sub-folders each become a collection: with Path "F:\4 - UNIVERS ANIME",
-    /// the folders "Evangelion" and "Leijiverse" inside it give the collections "Evangelion"
-    /// and "Leijiverse", each holding every movie and series stored under that folder,
-    /// however deep.
+    /// A folder whose ticked sub-folders each become a collection: with Path
+    /// "F:\4 - UNIVERS ANIME" and the sub-folders "Evangelion" and "Leijiverse" ticked, you get
+    /// the collections "Evangelion" and "Leijiverse", each holding every movie and series stored
+    /// under that folder, however deep.
     /// </summary>
     public class FolderCollectionSource
     {
@@ -28,5 +30,11 @@ namespace Jellyfin.Plugin.AutoCollections.Configuration
 
         /// <summary>Gets or sets a value indicating whether this folder is processed.</summary>
         public bool Enabled { get; set; } = true;
+
+        /// <summary>
+        /// Gets or sets the names of the sub-folders that become collections. Only these:
+        /// a sub-folder added later stays out until it is ticked on the settings page.
+        /// </summary>
+        public List<string> SelectedFolders { get; set; } = new List<string>();
     }
 }

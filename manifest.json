@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Oreo81/jellyfin-plugin-autocollection-custom/main/Jellyfin.Plugin.AutoCollections/Images/AutoCollectionImage.jpg",
     "versions": [
       {
+        "version": "1.0.1.0",
+        "changelog": "Folder collections: you now tick which sub-folders become collections; sub-folders added later stay out until ticked.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/Oreo81/jellyfin-plugin-autocollection-custom/releases/download/v1.0.1.0/autocollection-custom_1.0.1.0.zip",
+        "checksum": "5033c402c1c510a78a3ad17300877a7c",
+        "timestamp": "2026-12-27T22:56:17Z"
+      },
+      {
         "version": "1.0.0.0",
         "changelog": "First release as a separate plugin: folder collections (one collection per sub-folder) and a Collections tab on the home page. Built for Jellyfin 10.11.",
         "targetAbi": "10.11.0.0",

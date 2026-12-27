@@ -13,6 +13,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Jellyfin.Plugin.AutoCollections.Configuration;
 using System.Text.Json.Serialization;
 using System.Text.Encodings.Web;
@@ -26,6 +27,12 @@ namespace Jellyfin.Plugin.AutoCollections.Api
     /// The properties deliberately do not share their types' names: the ASP.NET Core 2.2
     /// TopLevelParameterNameAnalyzer crashes on that shape and fails the build with AD0001.
     /// </remarks>
+    public class SubFolderInfo
+    {
+        public string Name { get; set; } = string.Empty;
+        public int ItemCount { get; set; }
+    }
+
     public class PreviewRequest
     {
         public TitleMatchPair Simple { get; set; }
@@ -131,6 +138,26 @@ namespace Jellyfin.Plugin.AutoCollections.Api
             }
 
             return BadRequest(new { Message = "Supply either a Simple or an Advanced collection" });
+        }
+
+        /// <summary>
+        /// Lists the sub-folders of a folder with how many movies and series each holds, for
+        /// picking the ones that become collections.
+        /// </summary>
+        /// <response code="200">The sub-folders, sorted by name.</response>
+        /// <response code="404">The folder does not exist or the server cannot read it.</response>
+        [HttpGet("SubFolders")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public ActionResult<List<SubFolderInfo>> SubFolders([FromQuery] string path, [FromQuery] MediaTypeFilter mediaType = MediaTypeFilter.All)
+        {
+            var folders = _syncAutoCollectionsManager.ListSubFolders(new FolderCollectionSource { Path = path ?? string.Empty, MediaType = mediaType });
+            if (folders == null)
+            {
+                return NotFound(new { Message = "Folder not found or not readable by the server: " + path });
+            }
+
+            return folders.Select(f => new SubFolderInfo { Name = f.Folder, ItemCount = f.Items.Count }).ToList();
         }
 
         /// <summary>

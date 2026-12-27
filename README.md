@@ -11,11 +11,11 @@ with its own id, so it can be installed on its own.
   a media type and a search string.
 - **Advanced collections**: a boolean expression combining any criteria with `AND`, `OR`, `NOT`
   and brackets, for example `STUDIO "Marvel Studios" OR TAG "mcu"`.
-- **Folder collections** (new): give a folder, and each of its sub-folders becomes a collection
-  holding every movie and series stored in it, at any depth.
-  With `F:\4 - UNIVERS ANIME` containing `Evangelion` and `Leijiverse`, you get the collections
-  *Evangelion* and *Leijiverse*. New sub-folders are picked up at every run, and optional text
-  can be put before or after the folder name.
+- **Folder collections** (new, optional): give a folder, the settings page lists its sub-folders,
+  and each one you tick becomes a collection holding every movie and series stored in it, at any
+  depth. With `F:\4 - UNIVERS ANIME` containing `Evangelion` and `Leijiverse`, ticking both gives
+  the collections *Evangelion* and *Leijiverse*. Sub-folders added later appear unticked and are
+  left alone until you tick them. Optional text can be put before or after the folder name.
 - **Collections tab** (new): a *Collections* tab next to *Home* and *Favorites* on the home page,
   listing every collection. Needs the
   [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) plugin;
