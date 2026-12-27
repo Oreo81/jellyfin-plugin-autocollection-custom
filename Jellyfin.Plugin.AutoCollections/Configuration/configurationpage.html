@@ -107,7 +107,7 @@
         <div class="content-primary">
           <form class="tbsConfigurationPage">
             <div class="sectionTitleContainer flex align-items-center">
-              <h2 class="sectionTitle">Auto Collections</h2>
+              <h2 class="sectionTitle">Auto Collections Custom</h2>
               <a
                 is="emby-linkbutton"
                 class="raised button-alt headerHelpButton emby-button"
@@ -192,7 +192,28 @@
               >
                 <span>Add Advanced Collection</span>
               </button>
-              
+
+              <br />
+              <div class="verticalSection" style="margin-top: 1.5em;">
+                <h3 style="margin-bottom: 4px;">Folder Collections</h3>
+                <div class="fieldDescription" style="margin-bottom: 10px;">
+                  Each sub-folder of the folder you give becomes a collection holding every movie and
+                  series stored in it (at any depth). Example: <code>F:\4 - UNIVERS ANIME</code>, which holds
+                  the folders <code>Evangelion</code> and <code>Leijiverse</code>, gives the collections
+                  "Evangelion" and "Leijiverse". Use the path as the server sees it. Optional text can be
+                  put before and after each folder name. New sub-folders are picked up at every run.
+                </div>
+                <div id="folder-collections"></div>
+                <button
+                  id="add-folder-collection-button"
+                  is="emby-button"
+                  type="button"
+                  class="raised add-title-match-button"
+                >
+                  <span>Add Folder</span>
+                </button>
+              </div>
+
               <br />
               <div class="checkboxContainer">
                 <label class="emby-checkbox-label">
@@ -437,6 +458,110 @@
           });
 
           return { button: button, panel: panel };
+        }
+
+        const FOLDER_MEDIA_TYPE_OPTIONS = [
+          { value: '0', text: 'Movies & series' },
+          { value: '1', text: 'Movies only' },
+          { value: '2', text: 'Series only' }
+        ];
+
+        function buildTextInput(className, placeholder, value, flex) {
+          const wrapper = document.createElement('div');
+          wrapper.style.flex = flex;
+          wrapper.style.marginRight = '10px';
+          const input = document.createElement('input');
+          input.is = 'emby-input';
+          input.type = 'text';
+          input.className = className;
+          input.style.width = '100%';
+          input.placeholder = placeholder;
+          input.value = value || '';
+          wrapper.appendChild(input);
+          return wrapper;
+        }
+
+        function readFolderCollection(container) {
+          return {
+            Path: container.querySelector('.folder-path-input').value.trim(),
+            NamePrefix: container.querySelector('.folder-prefix-input').value,
+            NameSuffix: container.querySelector('.folder-suffix-input').value,
+            MediaType: enumName(container.querySelector('.folder-media-type-select').value, MEDIA_TYPE_NAMES),
+            SortBy: enumName(container.querySelector('.sort-by-select').value, SORT_BY_NAMES),
+            SortOrder: enumName(container.querySelector('.sort-order-select').value, SORT_ORDER_NAMES),
+            Enabled: container.querySelector('.folder-enabled-checkbox').checked
+          };
+        }
+
+        function createFolderCollectionElement(source) {
+          source = source || {};
+          const container = document.createElement('div');
+          container.className = 'folder-collection-container';
+          container.style.display = 'flex';
+          container.style.flexWrap = 'wrap';
+          container.style.alignItems = 'center';
+          container.style.padding = '8px';
+          container.style.marginBottom = '10px';
+          container.style.borderRadius = '4px';
+          container.style.backgroundColor = 'rgba(0,0,0,0.05)';
+
+          const removeButton = document.createElement('button');
+          removeButton.is = 'emby-button';
+          removeButton.type = 'button';
+          removeButton.className = 'remove-button';
+          removeButton.innerHTML = '<span>✕</span>';
+          removeButton.style.flex = '0 0 auto';
+          removeButton.style.minWidth = '32px';
+          removeButton.style.height = '32px';
+          removeButton.style.padding = '0';
+          removeButton.style.borderRadius = '50%';
+          removeButton.onclick = function () { container.remove(); };
+
+          // Preview: what the folder's collections would become, with unsaved edits.
+          const panel = document.createElement('div');
+          panel.className = 'preview-panel';
+          panel.style.display = 'none';
+          const previewButton = document.createElement('button');
+          previewButton.is = 'emby-button';
+          previewButton.type = 'button';
+          previewButton.className = 'raised preview-button';
+          previewButton.innerHTML = '<span>Preview</span>';
+          previewButton.style.flex = '0 0 auto';
+          previewButton.style.marginRight = '10px';
+          previewButton.addEventListener('click', function () {
+            const folder = readFolderCollection(container);
+            if (!folder.Path) {
+              return;
+            }
+            folder.Enabled = true;
+            panel.style.display = 'block';
+            panel.innerHTML = '<div class="preview-muted preview-item">Reading the folder…</div>';
+            ApiClient.ajax({
+              type: 'POST',
+              url: ApiClient.getUrl('/AutoCollections/PreviewAll'),
+              data: JSON.stringify({ TitleMatchPairs: [], ExpressionCollections: [], FolderCollections: [folder] }),
+              contentType: 'application/json',
+              dataType: 'json'
+            }).then(function (results) {
+              panel.innerHTML = renderPreviewAll(results);
+            }).catch(function () {
+              panel.innerHTML = '<div class="preview-warning">Preview failed. Check the server log.</div>';
+            });
+          });
+
+          container.appendChild(buildCheckbox('folder-enabled-checkbox', 'On', source.Enabled !== false));
+          container.appendChild(buildTextInput('folder-path-input', 'F:\\4 - UNIVERS ANIME', source.Path, '1 1 260px'));
+          container.appendChild(buildTextInput('folder-prefix-input', 'Text before (optional)', source.NamePrefix, '0 1 150px'));
+          container.appendChild(buildTextInput('folder-suffix-input', 'Text after (optional)', source.NameSuffix, '0 1 150px'));
+          container.appendChild(buildSelect('folder-media-type-select', FOLDER_MEDIA_TYPE_OPTIONS, enumIndex(source.MediaType, MEDIA_TYPE_NAMES), '140px'));
+          buildSortControls(
+            source.SortBy === undefined ? 0 : enumIndex(source.SortBy, SORT_BY_NAMES),
+            source.SortOrder === undefined ? 1 : enumIndex(source.SortOrder, SORT_ORDER_NAMES)
+          ).forEach(function (c) { container.appendChild(c); });
+          container.appendChild(previewButton);
+          container.appendChild(removeButton);
+          container.appendChild(panel);
+          return container;
         }
 
         function createExpressionCollectionElement(expression = '', collectionName = '', caseSensitive = false, sortBy = 0, sortOrder = 0) {
@@ -783,12 +908,18 @@
         }
           function loadConfig() {
           window.ApiClient.getPluginConfiguration(
-            "06ebf4a9-1326-4327-968d-8da00e1ea2eb"
+            "fa69fbb4-1422-4738-a6a1-102a2815eb52"
           ) // Plugin Id
             .then(function (config) {
               document.querySelector("#delete-orphaned-collections").checked =
                 config.DeleteOrphanedCollections === true;
               document.querySelector("#show-home-tab").checked = config.ShowHomeTab !== false;
+
+              const folderCollectionsContainer = document.querySelector("#folder-collections");
+              folderCollectionsContainer.innerHTML = '';
+              (config.FolderCollections || []).forEach(function (source) {
+                folderCollectionsContainer.appendChild(createFolderCollectionElement(source));
+              });
               document.querySelector("#home-tab-title").value = config.HomeTabTitle || "Collections";
 
               // Load simple collections
@@ -898,6 +1029,9 @@
             TitleMatchPairs: titleMatchPairs,
             ExpressionCollections: expressionCollections,
             IsInitialized: true, // Mark as initialized to prevent defaults from being re-added
+            FolderCollections: Array.from(document.querySelectorAll('.folder-collection-container'))
+              .map(readFolderCollection)
+              .filter(function (folder) { return folder.Path; }),
             DeleteOrphanedCollections: document.querySelector("#delete-orphaned-collections").checked,
             ShowHomeTab: document.querySelector("#show-home-tab").checked,
             HomeTabTitle: document.querySelector("#home-tab-title").value.trim() || "Collections",
@@ -930,7 +1064,7 @@
           const config = buildConfigPayload();
           
           window.ApiClient.updatePluginConfiguration(
-            "06ebf4a9-1326-4327-968d-8da00e1ea2eb",
+            "fa69fbb4-1422-4738-a6a1-102a2815eb52",
             config
           )
             .then(() => alert("Update success"))
@@ -1006,6 +1140,10 @@
           }).catch(function () {
             panel.innerHTML = '<div class="preview-warning">Preview failed. Check the server log.</div>';
           });
+        });
+
+        document.querySelector("#add-folder-collection-button").addEventListener("click", function () {
+          document.querySelector("#folder-collections").appendChild(createFolderCollectionElement());
         });
 
         // Initialize the page

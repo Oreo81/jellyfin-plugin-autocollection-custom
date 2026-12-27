@@ -1,15 +1,15 @@
 ---
-name: "jellyfin-plugin-auto-collections"
-guid: "06ebf4a9-1326-4327-968d-8da00e1ea2eb"
-version: "0.0.9.0" # Please increment with each pull request
-jellyfin_version: "12.0.0" # The earliest binary-compatible version
-owner: "jellyfin"
-nicename: "Auto Collections"
-description: "Automatically create Auto Collections based on matching strings in the metadata."
-overview: "Automatically create Auto Collections based on matching strings in the metadata."
-category: "Metadata"
+name: "jellyfin-plugin-autocollection-custom"
+guid: "fa69fbb4-1422-4738-a6a1-102a2815eb52"
+version: "1.0.0.0"
+jellyfin_version: "10.11.0"
+owner: "Oreo81"
+nicename: "Auto Collections Custom"
+description: "Creates collections automatically: simple rules, boolean expressions, one collection per sub-folder of a folder, and a Collections tab on the home page."
+overview: "Automatic collections from rules or from your folders"
+category: "General"
 artifacts:
-  - "Jellyfin.Plugin.AutoCollections.dll"
+  - "Jellyfin.Plugin.AutoCollectionsCustom.dll"
 build_type: "dotnet"
 dotnet_configuration: "Release"
-dotnet_framework: "net10.0"
+dotnet_framework: "net9.0"

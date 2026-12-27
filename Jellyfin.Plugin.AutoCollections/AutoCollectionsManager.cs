@@ -883,6 +883,39 @@ namespace Jellyfin.Plugin.AutoCollections
                 {
                     results.Add(PreviewExpressionCollection(expression));
                 }
+
+                foreach (var folderSource in configuration.FolderCollections ?? new List<FolderCollectionSource>())
+                {
+                    if (!folderSource.Enabled || string.IsNullOrWhiteSpace(folderSource.Path))
+                    {
+                        continue;
+                    }
+
+                    var folderCollections = GetFolderCollections(folderSource);
+                    if (folderCollections == null)
+                    {
+                        results.Add(new CollectionPreview
+                        {
+                            CollectionName = folderSource.Path,
+                            Errors = new List<string> { "Folder not found or not readable by the server: " + folderSource.Path }
+                        });
+                        continue;
+                    }
+
+                    if (folderCollections.Count == 0)
+                    {
+                        results.Add(new CollectionPreview
+                        {
+                            CollectionName = folderSource.Path,
+                            Warnings = new List<string> { "No sub-folder of this folder holds a movie or series of the library" }
+                        });
+                    }
+
+                    foreach (var (collectionName, items) in folderCollections)
+                    {
+                        results.Add(BuildPreview(collectionName, items, null));
+                    }
+                }
             }
             finally
             {
@@ -1051,7 +1084,14 @@ namespace Jellyfin.Plugin.AutoCollections
             // Get expression collections - this is the advanced approach
             var expressionCollections = Plugin.Instance!.Configuration.ExpressionCollections;
             
-            int totalCollections = titleMatchPairs.Count + expressionCollections.Count;
+            // Folder sources: each one yields a collection per sub-folder.
+            var folderSources = (Plugin.Instance!.Configuration.FolderCollections ?? new List<FolderCollectionSource>())
+                .Where(source => source.Enabled && !string.IsNullOrWhiteSpace(source.Path))
+                .ToList();
+            var folderCollectionNames = new List<string>();
+            var allFolderSourcesRead = true;
+
+            int totalCollections = titleMatchPairs.Count + expressionCollections.Count + folderSources.Count;
             int processedCollections = 0;
             
             _logger.LogInformation($"Starting execution of Auto collections: {titleMatchPairs.Count} title match pairs + {expressionCollections.Count} expression collections = {totalCollections} total");
@@ -1128,6 +1168,51 @@ namespace Jellyfin.Plugin.AutoCollections
                     progress.Report(progressPercentage);
                     _logger.LogDebug($"Progress: {processedCollections} of {totalCollections} collections complete ({progressPercentage:F1}%)");
                 }
+
+                foreach (var folderSource in folderSources)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    var folderCollections = GetFolderCollections(folderSource);
+                    if (folderCollections == null)
+                    {
+                        // Unreadable folder (drive unplugged, typo...): keep its collections as they are.
+                        allFolderSourcesRead = false;
+                    }
+                    else
+                    {
+                        _logger.LogInformation(
+                            "Processing folder collections from {Path}: {Count} sub-folders with media ({Current} of {Total})",
+                            folderSource.Path, folderCollections.Count, processedCollections + 1, totalCollections);
+
+                        foreach (var (collectionName, items) in folderCollections)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            folderCollectionNames.Add(collectionName);
+                            try
+                            {
+                                await SyncCollectionAsync(collectionName, items, folderSource.SortBy, folderSource.SortOrder);
+                            }
+                            catch (OperationCanceledException)
+                            {
+                                _logger.LogInformation("Auto Collections task was cancelled");
+                                throw;
+                            }
+                            catch (Exception ex) when (IsServerIncompatibility(ex))
+                            {
+                                throw;
+                            }
+                            catch (Exception ex)
+                            {
+                                _logger.LogError(ex, "Error processing folder collection {CollectionName}", collectionName);
+                            }
+                        }
+                    }
+
+                    processedCollections++;
+                    double folderProgress = totalCollections > 0 ? (double)processedCollections / totalCollections * 100 : 100;
+                    progress.Report(folderProgress);
+                }
             }
             finally
             {
@@ -1136,9 +1221,17 @@ namespace Jellyfin.Plugin.AutoCollections
 
             if (Plugin.Instance!.Configuration.DeleteOrphanedCollections)
             {
-                RemoveOrphanedCollections(
-                    titleMatchPairs.Select(p => p.CollectionName)
-                        .Concat(expressionCollections.Select(e => e.CollectionName)));
+                if (allFolderSourcesRead)
+                {
+                    RemoveOrphanedCollections(
+                        titleMatchPairs.Select(p => p.CollectionName)
+                            .Concat(expressionCollections.Select(e => e.CollectionName))
+                            .Concat(folderCollectionNames));
+                }
+                else
+                {
+                    _logger.LogWarning("A collection folder could not be read, skipping orphan cleanup so its collections are kept");
+                }
             }
 
             progress.Report(100);
@@ -2366,6 +2459,129 @@ namespace Jellyfin.Plugin.AutoCollections
             }
         }
         
+        // ================================================================
+        // FOLDER COLLECTIONS
+        // ================================================================
+        // One collection per sub-folder of a configured folder. With the folder
+        // "F:\4 - UNIVERS ANIME", its sub-folder "Evangelion" becomes the collection
+        // "Evangelion", holding every movie and series stored anywhere under it.
+
+        /// <summary>
+        /// Lists the collections a folder source yields: one per direct sub-folder that holds
+        /// at least one library item. Returns null when the folder cannot be read, so callers
+        /// can tell "nothing there" from "drive missing".
+        /// </summary>
+        internal List<(string Name, List<BaseItem> Items)>? GetFolderCollections(FolderCollectionSource source)
+        {
+            string root;
+            List<DirectoryInfo> subFolders;
+            try
+            {
+                root = Path.GetFullPath(source.Path.Trim().Trim('"'));
+                var rootInfo = new DirectoryInfo(root);
+                if (!rootInfo.Exists)
+                {
+                    _logger.LogWarning("Folder collections: {Path} does not exist or is not reachable", root);
+                    return null;
+                }
+
+                subFolders = rootInfo.EnumerateDirectories()
+                    .Where(d => !d.Name.StartsWith('.')
+                        && (d.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0)
+                    .OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .ToList();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
+            {
+                _logger.LogWarning(ex, "Folder collections: cannot read {Path}", source.Path);
+                return null;
+            }
+
+            var kinds = source.MediaType switch
+            {
+                MediaTypeFilter.Movies => new[] { BaseItemKind.Movie },
+                MediaTypeFilter.Series => new[] { BaseItemKind.Series },
+                _ => new[] { BaseItemKind.Movie, BaseItemKind.Series }
+            };
+
+            // Paths are compared as the file system does: case-insensitively on Windows.
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var candidates = _libraryManager.GetItemList(new InternalItemsQuery
+            {
+                IncludeItemTypes = kinds,
+                IsVirtualItem = false,
+                Recursive = true
+            })
+                .Select(item => (Item: item, Path: NormalizePath(item.Path)))
+                .Where(entry => entry.Path != null && entry.Path.StartsWith(EnsureTrailingSeparator(root), comparison))
+                .ToList();
+
+            var result = new List<(string Name, List<BaseItem> Items)>();
+            foreach (var folder in subFolders)
+            {
+                var prefix = EnsureTrailingSeparator(folder.FullName);
+                var items = candidates
+                    .Where(entry => entry.Path!.StartsWith(prefix, comparison))
+                    .Select(entry => entry.Item)
+                    .ToList();
+                if (items.Count == 0)
+                {
+                    continue;
+                }
+
+                var name = (source.NamePrefix ?? string.Empty) + folder.Name + (source.NameSuffix ?? string.Empty);
+                result.Add((name.Trim(), DedupeMediaItems(items)));
+            }
+
+            return result;
+        }
+
+        private static string? NormalizePath(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return null;
+            }
+
+            try
+            {
+                return Path.GetFullPath(path);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                return null;
+            }
+        }
+
+        private static string EnsureTrailingSeparator(string path)
+        {
+            return path.EndsWith(Path.DirectorySeparatorChar) || path.EndsWith(Path.AltDirectorySeparatorChar)
+                ? path
+                : path + Path.DirectorySeparatorChar;
+        }
+
+        /// <summary>
+        /// Makes the collection hold exactly <paramref name="items"/>, sorted, creating it if needed.
+        /// </summary>
+        private async Task SyncCollectionAsync(string collectionName, List<BaseItem> items, CollectionSortBy sortBy, CollectionSortOrder sortOrder)
+        {
+            var (collection, isNewCollection) = await GetOrCreateCollectionAsync(collectionName, sortBy, sortOrder);
+
+            await RemoveUnwantedMediaItems(collection, items);
+            await AddWantedMediaItems(collection, items, sortBy, sortOrder);
+            await SortCollectionBy(collection, sortBy, sortOrder);
+
+            if (_libraryManager.GetItemById(collection.Id) is BoxSet updatedCollection)
+            {
+                ValidateCollectionContent(updatedCollection, items);
+            }
+
+            if (isNewCollection && items.Count > 0)
+            {
+                await SetPhotoForCollection(collection);
+            }
+        }
+
         // ================================================================
         // UTILITY METHODS
         // ================================================================

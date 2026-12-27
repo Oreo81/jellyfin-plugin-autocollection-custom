@@ -344,4 +344,4 @@ healthchecksdb
 .DS_Store
 
 *.zip
-.qcontext
+.qcontextdist/

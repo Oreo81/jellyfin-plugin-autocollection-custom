@@ -1,63 +1,57 @@
-# Jellyfin Auto Collections Plugin
+# Auto Collections Custom for Jellyfin
 
-A powerful Jellyfin plugin that automatically creates and maintains dynamic collections based on flexible criteria. This enhanced fork extends the original Smart Collections plugin with advanced boolean expression support and comprehensive filtering options.
+A Jellyfin **10.11** plugin that creates and maintains collections automatically.
+It started from [Auto Collections](https://github.com/KeksBombe/jellyfin-plugin-auto-collections)
+by KeksBombe (itself based on Smart Collections by Claus Vium) and is now a separate plugin,
+with its own id, so it can be installed on its own.
 
-## 🎯 Overview
+## What it does
 
-The Auto Collections plugin enables you to create smart collections that automatically update as your library changes. Collections can be based on simple criteria or complex boolean expressions, allowing for highly specific and dynamic organization of your media library.
+- **Simple collections**: pick a criterion (title, genre, studio, actor, director, writer or tag),
+  a media type and a search string.
+- **Advanced collections**: a boolean expression combining any criteria with `AND`, `OR`, `NOT`
+  and brackets, for example `STUDIO "Marvel Studios" OR TAG "mcu"`.
+- **Folder collections** (new): give a folder, and each of its sub-folders becomes a collection
+  holding every movie and series stored in it, at any depth.
+  With `F:\4 - UNIVERS ANIME` containing `Evangelion` and `Leijiverse`, you get the collections
+  *Evangelion* and *Leijiverse*. New sub-folders are picked up at every run, and optional text
+  can be put before or after the folder name.
+- **Collections tab** (new): a *Collections* tab next to *Home* and *Favorites* on the home page,
+  listing every collection. Needs the
+  [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) plugin;
+  can be turned off and renamed in the settings.
+- A **Preview** button shows what a rule would add and remove before anything is written.
 
-Collections come in two flavours:
+Every rule is re-evaluated on each run (every 24 h by default, or from the settings page).
 
-- **Simple collections** — pick a criterion (title, genre, studio, actor, director, writer or tag), a media type and a search string.
-- **Advanced collections** — write a boolean expression combining any of the criteria with `AND`, `OR`, `NOT` and brackets, for example `STUDIO "Marvel Studios" OR TAG "mcu"`.
+📖 [Usage guide and full criteria reference](USAGE.md)
 
-Either kind re-evaluates on every sync, so collections keep themselves current as the library changes. A **Preview** button shows exactly what a rule would add and remove before anything is written.
+## Install
 
-📖 **[Usage guide, full criteria reference and examples →](USAGE.md)**
+1. Dashboard → **Plugins** → **Repositories** → **+**, and add:
 
-## 🚀 Installation
+   ```
+   https://raw.githubusercontent.com/Oreo81/jellyfin-plugin-autocollection-custom/main/manifest.json
+   ```
 
-1. In Jellyfin, go to `Dashboard -> Plugins -> Catalog`
-2. Add repository: `@KeksBombe (Auto Collections)`
-3. Repository URL: `https://raw.githubusercontent.com/KeksBombe/jellyfin-plugin-auto-collections/refs/heads/main/manifest.json`
-4. Click "Save"
-5. Search for "Auto Collections" and install
-6. Restart Jellyfin
+2. Catalog → **Auto Collections Custom** → Install, then restart Jellyfin.
 
-## 📋 Requirements
+Do not install it next to the original *Auto Collections*: both answer on the same API routes.
 
-- **Jellyfin**: Version 12.0 or later
-- **Permissions**: Plugin requires collection management permissions
+### Moving from Auto Collections
 
-> Jellyfin 12 moved the server to .NET 10, so a single plugin binary can no longer
-> serve both server lines. Releases `0.0.8.0` and newer target Jellyfin 12; stay on
-> `0.0.7.0` for Jellyfin 10.11. The plugin catalog offers each server the matching
-> release automatically.
+Your rules live in `plugins/configurations/Jellyfin.Plugin.AutoCollections.xml`. Copy that file to
+`Jellyfin.Plugin.AutoCollectionsCustom.xml` in the same folder before the first start, then remove
+the old plugin. Collections the old plugin made are recognised and kept.
 
-## Share your config or find something cool!
+## Build
 
-Working configurations shared by other users, and a place to contribute your own:
-https://github.com/KeksBombe/jellyfin-auto-collections-configs/tree/main
+```
+python pack.py <github-owner> <version>
+```
 
-## 🤝 Contributing
+builds the release zip in `dist/` and writes its entry in `manifest.json`.
 
-Contributions welcome! Please:
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
+## License
 
-## 📄 License
-
-This project maintains the same license as the original Smart Collections plugin by johnpc.
-
-## 🙏 Credits
-
-- **Original Plugin**: [johnpc/jellyfin-plugin-smart-collections](https://github.com/johnpc/jellyfin-plugin-smart-collections)
-- **Enhanced Fork**: [KeksBombe/jellyfin-plugin-auto-collections](https://github.com/KeksBombe/jellyfin-plugin-auto-collections)
-- **Community**: Thanks to all contributors and users
-
----
-
-**Note**: All images in this repository are mock-up examples for demonstration purposes only. No copyrighted material is included or referenced.
+MIT, see [LICENSE](LICENSE).

@@ -163,12 +163,12 @@ namespace Jellyfin.Plugin.AutoCollections
             #pragma warning restore CS0618
         }
 
-        public override string Name => "Auto Collections";
+        public override string Name => "Auto Collections Custom";
 
         public static Plugin Instance { get; private set; }        public override string Description
             => "Enables creation of Auto Collections based on simple criteria or advanced boolean expressions with custom collection names";        
         
-        private readonly Guid _id = new Guid("06ebf4a9-1326-4327-968d-8da00e1ea2eb");
+        private readonly Guid _id = new Guid("fa69fbb4-1422-4738-a6a1-102a2815eb52");
         public override Guid Id => _id;
 
         public IEnumerable<PluginPageInfo> GetPages()
@@ -177,7 +177,8 @@ namespace Jellyfin.Plugin.AutoCollections
             {
                 new PluginPageInfo
                 {
-                    Name = "Auto Collections",
+                    Name = "Auto Collections Custom",
+                    DisplayName = "Auto Collections Custom",
                     EmbeddedResourcePath = GetType().Namespace + ".Configuration.configurationpage.html"
                 }
             };

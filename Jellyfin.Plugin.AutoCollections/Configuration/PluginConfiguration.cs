@@ -150,6 +150,7 @@ namespace Jellyfin.Plugin.AutoCollections.Configuration
             // Initialize with empty lists - defaults will be added by Plugin.cs only on first run
             TitleMatchPairs = new List<TitleMatchPair>();
             ExpressionCollections = new List<ExpressionCollection>();
+            FolderCollections = new List<FolderCollectionSource>();
             
             // Keep these for backward compatibility but they won't be used
 #pragma warning disable CS0618 // Type or member is obsolete
@@ -168,6 +169,9 @@ namespace Jellyfin.Plugin.AutoCollections.Configuration
         
         // New property for expression-based collections
         public List<ExpressionCollection> ExpressionCollections { get; set; }
+
+        // Folders whose sub-folders each become a collection.
+        public List<FolderCollectionSource> FolderCollections { get; set; }
         
         // Flag to indicate whether the configuration has been properly initialized
         // This prevents resetting the config when users intentionally have empty TitleMatchPairs
