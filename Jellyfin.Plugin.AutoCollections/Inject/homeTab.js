@@ -1,0 +1,224 @@
+// Auto Collections: adds a "Collections" tab next to Home and Favorites on the home page.
+// Injected into index.html through the File Transformation plugin.
+(function () {
+    if (window.autoCollectionsHomeTab) {
+        return;
+    }
+
+    // jellyfin-web activates tab N by showing the N-th .tabContent of the page, so the
+    // tab's index has to be its position: 0 = Home, 1 = Favorites, then the Custom Tabs
+    // panels (2, 3, ...) if any, then this one, always appended last.
+    const BUTTON_ID = 'autoCollectionsTabButton';
+    const CONTENT_ID = 'autoCollectionsTab';
+
+    const state = window.autoCollectionsHomeTab = {
+        configPromise: null,
+        renderedFor: null,
+        pending: false
+    };
+
+    const escapeHtml = (text) => String(text == null ? '' : text).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+
+    function isAuthenticated() {
+        return typeof ApiClient !== 'undefined'
+            && typeof ApiClient.getCurrentUserId === 'function'
+            && !!ApiClient.getCurrentUserId();
+    }
+
+    function isHomePage() {
+        const hash = window.location.hash;
+        return hash === '' || hash === '#/' || hash.startsWith('#/home');
+    }
+
+    function loadConfig() {
+        if (!state.configPromise) {
+            state.configPromise = ApiClient.getJSON(ApiClient.getUrl('AutoCollections/HomeTab'))
+                .catch((error) => {
+                    console.warn('AutoCollections: could not read the home tab settings', error);
+                    state.configPromise = null;
+                    return { Enabled: false };
+                });
+        }
+        return state.configPromise;
+    }
+
+    function removeTab() {
+        document.getElementById(BUTTON_ID)?.remove();
+        document.getElementById(CONTENT_ID)?.remove();
+        state.renderedFor = null;
+    }
+
+    async function ensureTab() {
+        if (!isAuthenticated()) {
+            removeTab();
+            return;
+        }
+        if (!isHomePage()) {
+            return;
+        }
+
+        const favorites = document.getElementById('favoritesTab');
+        const slider = document.querySelector('.skinHeader .emby-tabs-slider') || document.querySelector('.emby-tabs-slider');
+        if (!favorites || !slider) {
+            return;
+        }
+        // The header holds the home tabs only while the home page is shown.
+        const tabButtons = slider.querySelectorAll('.emby-tab-button');
+        if (!slider.querySelector('.emby-tab-button[data-index="1"]') || tabButtons.length < 2) {
+            return;
+        }
+
+        const config = await loadConfig();
+        if (!config.Enabled) {
+            removeTab();
+            return;
+        }
+
+        let content = document.getElementById(CONTENT_ID);
+        if (!content) {
+            content = document.createElement('div');
+            content.className = 'tabContent pageTabContent';
+            content.id = CONTENT_ID;
+            state.renderedFor = null;
+        }
+        // Keep it the last panel, and its index equal to its position.
+        const page = favorites.parentNode;
+        if (content.parentNode !== page || page.lastElementChild !== content) {
+            page.appendChild(content);
+        }
+        const tabIndex = String(Array.prototype.indexOf.call(page.querySelectorAll('.tabContent'), content));
+        content.setAttribute('data-index', tabIndex);
+
+        let button = document.getElementById(BUTTON_ID);
+        if (!button) {
+            const label = document.createElement('div');
+            label.className = 'emby-button-foreground';
+            label.textContent = config.Title || 'Collections';
+
+            button = document.createElement('button');
+            button.type = 'button';
+            button.setAttribute('is', 'emby-button');
+            button.className = 'emby-tab-button emby-button';
+            button.id = BUTTON_ID;
+            button.appendChild(label);
+        }
+        if (button.parentNode !== slider || slider.lastElementChild !== button) {
+            slider.appendChild(button);
+        }
+        button.setAttribute('data-index', tabIndex);
+
+        if (content.classList.contains('is-active')) {
+            render(content, config);
+        }
+    }
+
+    function cardHtml(item) {
+        const serverId = ApiClient.serverId();
+        const href = '#/details?id=' + encodeURIComponent(item.Id) + '&serverId=' + encodeURIComponent(serverId);
+        const tag = item.ImageTags && item.ImageTags.Primary;
+        const image = tag
+            ? ApiClient.getScaledImageUrl(item.Id, { type: 'Primary', tag: tag, maxWidth: 400, quality: 90 })
+            : null;
+        const count = item.ChildCount;
+        const secondary = typeof count === 'number'
+            ? count + (count > 1 ? ' éléments' : ' élément')
+            : '';
+
+        return '<div class="card portraitCard card-hoverable" data-id="' + escapeHtml(item.Id) + '">'
+            + '<div class="cardBox cardBox-bottompadded">'
+            + '<div class="cardScalable">'
+            + '<div class="cardPadder cardPadder-portrait"></div>'
+            + (image
+                ? '<a class="cardImageContainer coveredImage cardContent" href="' + href + '" aria-label="' + escapeHtml(item.Name)
+                    + '" style="background-image:url(\'' + image + '\')"></a>'
+                : '<a class="cardImageContainer cardContent defaultCardBackground defaultCardBackground1" href="' + href + '" aria-label="'
+                    + escapeHtml(item.Name) + '"><span class="cardImageIcon material-icons folder" aria-hidden="true"></span></a>')
+            + '</div>'
+            + '<div class="cardText cardTextCentered cardText-first"><bdi><a href="' + href + '" class="textActionButton">'
+            + escapeHtml(item.Name) + '</a></bdi></div>'
+            + (secondary ? '<div class="cardText cardTextCentered cardText-secondary"><bdi>' + secondary + '</bdi></div>' : '')
+            + '</div></div>';
+    }
+
+    async function render(content, config) {
+        const userId = ApiClient.getCurrentUserId();
+        // Re-render on every visit (cheap) but never twice at the same time.
+        if (state.renderedFor === 'loading') {
+            return;
+        }
+        state.renderedFor = 'loading';
+
+        try {
+            const result = await ApiClient.getItems(userId, {
+                IncludeItemTypes: 'BoxSet',
+                Recursive: true,
+                SortBy: 'SortName',
+                SortOrder: 'Ascending',
+                Fields: 'PrimaryImageAspectRatio,ChildCount',
+                ImageTypeLimit: 1,
+                EnableImageTypes: 'Primary'
+            });
+            const items = (result && result.Items) || [];
+            const title = escapeHtml(config.Title || 'Collections');
+
+            content.innerHTML = '<div class="sections"><div class="verticalSection">'
+                + '<div class="sectionTitleContainer sectionTitleContainer-cards padded-left">'
+                + '<h2 class="sectionTitle sectionTitle-cards">' + title
+                + ' <span class="autoCollectionsCount" style="opacity:.6;font-weight:normal">(' + items.length + ')</span></h2></div>'
+                + (items.length
+                    ? '<div class="itemsContainer vertical-wrap padded-left padded-right">' + items.map(cardHtml).join('') + '</div>'
+                    : '<p class="padded-left">Aucune collection pour le moment.</p>')
+                + '</div></div>';
+            state.renderedFor = userId;
+        } catch (error) {
+            console.error('AutoCollections: could not list collections', error);
+            content.innerHTML = '<p class="padded-left">Impossible de charger les collections.</p>';
+            state.renderedFor = null;
+        }
+    }
+
+    function schedule() {
+        if (state.pending) {
+            return;
+        }
+        state.pending = true;
+        setTimeout(() => {
+            state.pending = false;
+            ensureTab();
+        }, 150);
+    }
+
+    // The header tabs are rebuilt on every navigation, and the tab content only
+    // becomes visible once jellyfin-web marks it active: watch for both.
+    const observer = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+            const target = mutation.target;
+            if (mutation.type === 'attributes') {
+                if (target.id === CONTENT_ID && target.classList.contains('is-active')) {
+                    schedule();
+                    return;
+                }
+                continue;
+            }
+            if (target.closest && (target.closest('.skinHeader') || target.closest('.homePage'))) {
+                schedule();
+                return;
+            }
+        }
+    });
+
+    function start() {
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        window.addEventListener('hashchange', schedule);
+        document.addEventListener('viewshow', schedule);
+        schedule();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start);
+    } else {
+        start();
+    }
+})();

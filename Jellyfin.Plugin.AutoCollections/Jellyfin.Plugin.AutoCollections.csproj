@@ -3,8 +3,8 @@
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
     <IsPackable>true</IsPackable>
-    <AssemblyVersion>0.0.9.0</AssemblyVersion>
-    <FileVersion>0.0.9.0</FileVersion>
+    <AssemblyVersion>0.0.9.1</AssemblyVersion>
+    <FileVersion>0.0.9.1</FileVersion>
     <Authors />
     <Company />
     <RootNamespace>Jellyfin.Plugin.AutoCollections</RootNamespace>
@@ -24,6 +24,8 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Jellyfin.Controller" Version="$(JellyfinVersion)" />
     <PackageReference Include="Jellyfin.Model" Version="$(JellyfinVersion)" />
+    <!-- Only for the File Transformation payload; the server ships Newtonsoft.Json. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" ExcludeAssets="runtime" />
     <!-- Microsoft.Extensions.Logging is part of the Microsoft.AspNetCore.App framework
          reference on net10.0; referencing the package explicitly warns as NU1510. -->
   </ItemGroup>
@@ -31,6 +33,8 @@
   <ItemGroup>
     <None Remove="Configuration\configurationpage.html" />
     <EmbeddedResource Include="Configuration\configurationpage.html" />
+    <None Remove="Inject\homeTab.js" />
+    <EmbeddedResource Include="Inject\homeTab.js" />
   </ItemGroup>
 
   <ItemGroup>

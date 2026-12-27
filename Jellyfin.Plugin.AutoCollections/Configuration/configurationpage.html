@@ -209,6 +209,25 @@
                 </div>
               </div>
 
+              <div class="checkboxContainer">
+                <label class="emby-checkbox-label">
+                  <input
+                    id="show-home-tab"
+                    is="emby-checkbox"
+                    type="checkbox"
+                  />
+                  <span>Show a Collections tab next to Home and Favorites</span>
+                </label>
+                <div class="fieldDescription">
+                  Lists every collection on the home page. Requires the File Transformation plugin;
+                  reload the web page after saving.
+                </div>
+              </div>
+              <div class="inputContainer">
+                <input id="home-tab-title" is="emby-input" type="text" label="Tab name" />
+                <div class="fieldDescription">Name shown on the tab. Empty: "Collections".</div>
+              </div>
+
               <br />
               <button
                 id="saveConfiguration"
@@ -769,6 +788,8 @@
             .then(function (config) {
               document.querySelector("#delete-orphaned-collections").checked =
                 config.DeleteOrphanedCollections === true;
+              document.querySelector("#show-home-tab").checked = config.ShowHomeTab !== false;
+              document.querySelector("#home-tab-title").value = config.HomeTabTitle || "Collections";
 
               // Load simple collections
               const titleMatchPairsContainer = document.querySelector("#title-match-pairs");
@@ -878,6 +899,8 @@
             ExpressionCollections: expressionCollections,
             IsInitialized: true, // Mark as initialized to prevent defaults from being re-added
             DeleteOrphanedCollections: document.querySelector("#delete-orphaned-collections").checked,
+            ShowHomeTab: document.querySelector("#show-home-tab").checked,
+            HomeTabTitle: document.querySelector("#home-tab-title").value.trim() || "Collections",
             // Keep these empty for backward compatibility
             TagTitlePairs: [],
             Tags: []

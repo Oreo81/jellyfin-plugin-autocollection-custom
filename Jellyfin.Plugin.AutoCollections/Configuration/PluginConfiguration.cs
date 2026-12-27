@@ -177,6 +177,13 @@ namespace Jellyfin.Plugin.AutoCollections.Configuration
         // removed from the configuration. Only collections carrying the plugin's own
         // tag are ever considered.
         public bool DeleteOrphanedCollections { get; set; }
+
+        // Adds a tab listing every collection next to Home and Favorites on the home
+        // page (needs the File Transformation plugin).
+        public bool ShowHomeTab { get; set; } = true;
+
+        // Label of that tab.
+        public string HomeTabTitle { get; set; } = "Collections";
         
         // Keep these for backward compatibility but they won't be used
         [Obsolete("Use TitleMatchPairs instead")]
