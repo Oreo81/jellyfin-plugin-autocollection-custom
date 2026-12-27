@@ -218,7 +218,24 @@
         }
     });
 
+    // Icon like Home and Favorites. Themes such as ElegantFin draw those icons with a
+    // :before rule keyed on the tab index, which has no entry for an extra tab: add one,
+    // shown under the same condition (.noHomeButtonHeader) so all tabs stay consistent.
+    function addIconStyle() {
+        if (document.getElementById('autoCollectionsTabStyle')) {
+            return;
+        }
+        const style = document.createElement('style');
+        style.id = 'autoCollectionsTabStyle';
+        style.textContent = '.noHomeButtonHeader #' + BUTTON_ID + ':before {'
+            + 'content: "\\e04a";'
+            + 'font-family: "Material Icons Round", "Material Icons";'
+            + 'padding-inline-end: 0.5ch; font-size: 1.2em; font-variation-settings: "FILL" 0; }';
+        document.head.appendChild(style);
+    }
+
     function start() {
+        addIconStyle();
         observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
         window.addEventListener('hashchange', schedule);
         document.addEventListener('viewshow', schedule);
