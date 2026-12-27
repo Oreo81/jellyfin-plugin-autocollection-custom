@@ -197,11 +197,11 @@
               <div class="verticalSection" style="margin-top: 1.5em;">
                 <h3 style="margin-bottom: 4px;">Folder Collections</h3>
                 <div class="fieldDescription" style="margin-bottom: 10px;">
-                  Give a folder, then tick the sub-folders that should become collections: each ticked
+                  Choose one of your library folders, then tick the sub-folders that should become collections: each ticked
                   sub-folder gives a collection holding every movie and series stored in it (at any depth).
                   Example: in <code>F:\4 - UNIVERS ANIME</code>, ticking <code>Evangelion</code> and
-                  <code>Leijiverse</code> gives the collections "Evangelion" and "Leijiverse". Use the path as
-                  the server sees it. Optional text can be put before and after each folder name. Sub-folders
+                  <code>Leijiverse</code> gives the collections "Evangelion" and "Leijiverse". Only folders of
+                  your libraries are offered, since Jellyfin can read them. Optional text can be put before and after each folder name. Sub-folders
                   added later are listed unticked: nothing becomes a collection unless you tick it.
                 </div>
                 <div id="folder-collections"></div>
@@ -498,7 +498,7 @@
           const path = container.querySelector('.folder-path-input').value.trim();
           container._selectedFolders = folderSelection(container);
           if (!path) {
-            list.innerHTML = '<div class="preview-muted">Enter a folder path to list its sub-folders.</div>';
+            list.innerHTML = '<div class="preview-muted">Choose a library folder to list its sub-folders.</div>';
             return;
           }
           list.innerHTML = '<div class="preview-muted">Reading the folder…</div>';
@@ -541,13 +541,64 @@
               });
             })
             .catch(function () {
-              list.innerHTML = '<div class="preview-warning">Folder not found or not readable by the server.</div>';
+              list.innerHTML = '<div class="preview-warning">This folder is not in a Jellyfin library, or the server cannot read it: it is ignored.</div>';
             });
         }
 
         function setAllSubFolders(container, checked) {
           container.querySelectorAll('.folder-sub-checkbox').forEach(function (b) { b.checked = checked; });
           container._selectedFolders = folderSelection(container);
+        }
+
+        // Library folders: a folder source can only point inside one of them.
+        let libraryFoldersPromise = null;
+        function getLibraryFolders() {
+          if (!libraryFoldersPromise) {
+            libraryFoldersPromise = ApiClient.getJSON(ApiClient.getUrl('/AutoCollections/LibraryFolders'))
+              .catch(function () { libraryFoldersPromise = null; return []; });
+          }
+          return libraryFoldersPromise;
+        }
+
+        function buildLibraryFolderSelect(selectedPath, onReady) {
+          const wrapper = document.createElement('div');
+          wrapper.style.flex = '1 1 260px';
+          wrapper.style.marginRight = '10px';
+          const select = document.createElement('select');
+          select.className = 'folder-path-input';
+          select.style.width = '100%';
+          const placeholder = document.createElement('option');
+          placeholder.value = '';
+          placeholder.textContent = 'Loading libraries…';
+          select.appendChild(placeholder);
+          wrapper.appendChild(select);
+
+          getLibraryFolders().then(function (folders) {
+            placeholder.textContent = folders.length ? 'Choose a library folder…' : 'No library found';
+            const norm = function (p) { return (p || '').replace(/[\\/]+$/, '').toLowerCase(); };
+            let found = !selectedPath;
+            folders.forEach(function (f) {
+              const option = document.createElement('option');
+              option.value = f.Path;
+              option.textContent = f.Library + ' — ' + f.Path;
+              if (selectedPath && norm(f.Path) === norm(selectedPath)) {
+                option.selected = true;
+                found = true;
+              }
+              select.appendChild(option);
+            });
+            if (!found) {
+              // Saved before this check, or a sub-folder of a library: keep it visible.
+              const inside = folders.filter(function (f) { return norm(selectedPath).indexOf(norm(f.Path) + '\\') === 0 || norm(selectedPath).indexOf(norm(f.Path) + '/') === 0; });
+              const option = document.createElement('option');
+              option.value = selectedPath;
+              option.textContent = selectedPath + (inside.length ? ' (in ' + inside[0].Library + ')' : '  ⚠ not in a library: ignored');
+              option.selected = true;
+              select.appendChild(option);
+            }
+            onReady();
+          });
+          return wrapper;
         }
 
         function readFolderCollection(container) {
@@ -620,7 +671,7 @@
           });
 
           container.appendChild(buildCheckbox('folder-enabled-checkbox', 'On', source.Enabled !== false));
-          container.appendChild(buildTextInput('folder-path-input', 'F:\\4 - UNIVERS ANIME', source.Path, '1 1 260px'));
+          container.appendChild(buildLibraryFolderSelect(source.Path, function () { loadSubFolders(container); }));
           container.appendChild(buildTextInput('folder-prefix-input', 'Text before (optional)', source.NamePrefix, '0 1 150px'));
           container.appendChild(buildTextInput('folder-suffix-input', 'Text after (optional)', source.NameSuffix, '0 1 150px'));
           container.appendChild(buildSelect('folder-media-type-select', FOLDER_MEDIA_TYPE_OPTIONS, enumIndex(source.MediaType, MEDIA_TYPE_NAMES), '140px'));
@@ -665,7 +716,6 @@
 
           container.querySelector('.folder-path-input').addEventListener('change', function () { loadSubFolders(container); });
           container.querySelector('.folder-media-type-select').addEventListener('change', function () { loadSubFolders(container); });
-          loadSubFolders(container);
           return container;
         }
 

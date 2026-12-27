@@ -11,7 +11,8 @@ with its own id, so it can be installed on its own.
   a media type and a search string.
 - **Advanced collections**: a boolean expression combining any criteria with `AND`, `OR`, `NOT`
   and brackets, for example `STUDIO "Marvel Studios" OR TAG "mcu"`.
-- **Folder collections** (new, optional): give a folder, the settings page lists its sub-folders,
+- **Folder collections** (new, optional): pick one of your library folders (folders outside every
+  library are refused, since Jellyfin may not be able to read them), the settings page lists its sub-folders,
   and each one you tick becomes a collection holding every movie and series stored in it, at any
   depth. With `F:\4 - UNIVERS ANIME` containing `Evangelion` and `Leijiverse`, ticking both gives
   the collections *Evangelion* and *Leijiverse*. Sub-folders added later appear unticked and are

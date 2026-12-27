@@ -2505,6 +2505,12 @@ namespace Jellyfin.Plugin.AutoCollections
             try
             {
                 root = Path.GetFullPath(source.Path.Trim().Trim('"'));
+                if (FindLibraryFor(root) == null)
+                {
+                    _logger.LogWarning("Folder collections: {Path} is not inside a Jellyfin library, ignored", root);
+                    return null;
+                }
+
                 var rootInfo = new DirectoryInfo(root);
                 if (!rootInfo.Exists)
                 {
@@ -2572,6 +2578,61 @@ namespace Jellyfin.Plugin.AutoCollections
             {
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Lists the folders of the media libraries (collections library excluded): the only
+        /// places a folder source may point to, since Jellyfin can read them and has scanned them.
+        /// </summary>
+        internal List<(string Library, string Path)> GetLibraryFolders()
+        {
+            return _libraryManager.GetVirtualFolders()
+                .Where(v => v.CollectionType != CollectionTypeOptions.boxsets)
+                .SelectMany(v => (v.Locations ?? Array.Empty<string>())
+                    .Where(location => !string.IsNullOrWhiteSpace(location))
+                    .Select(location => (v.Name, location)))
+                .OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(f => f.location, StringComparer.CurrentCultureIgnoreCase)
+                .Select(f => (f.Name, f.location))
+                .ToList();
+        }
+
+        /// <summary>
+        /// Returns the name of the library whose folder is, or contains, <paramref name="path"/>;
+        /// null when the path is outside every library.
+        /// </summary>
+        internal string? FindLibraryFor(string path)
+        {
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            string full;
+            try
+            {
+                full = EnsureTrailingSeparator(Path.GetFullPath(path.Trim().Trim('"')));
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                return null;
+            }
+
+            foreach (var (library, location) in GetLibraryFolders())
+            {
+                string root;
+                try
+                {
+                    root = EnsureTrailingSeparator(Path.GetFullPath(location));
+                }
+                catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+                {
+                    continue;
+                }
+
+                if (full.StartsWith(root, comparison))
+                {
+                    return library;
+                }
+            }
+
+            return null;
         }
 
         private static string EnsureTrailingSeparator(string path)

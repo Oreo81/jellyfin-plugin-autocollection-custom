@@ -27,6 +27,12 @@ namespace Jellyfin.Plugin.AutoCollections.Api
     /// The properties deliberately do not share their types' names: the ASP.NET Core 2.2
     /// TopLevelParameterNameAnalyzer crashes on that shape and fails the build with AD0001.
     /// </remarks>
+    public class LibraryFolderInfo
+    {
+        public string Library { get; set; } = string.Empty;
+        public string Path { get; set; } = string.Empty;
+    }
+
     public class SubFolderInfo
     {
         public string Name { get; set; } = string.Empty;
@@ -141,6 +147,19 @@ namespace Jellyfin.Plugin.AutoCollections.Api
         }
 
         /// <summary>
+        /// Lists the folders of the media libraries, the only folders a folder source may use.
+        /// </summary>
+        /// <response code="200">One entry per library folder.</response>
+        [HttpGet("LibraryFolders")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public ActionResult<List<LibraryFolderInfo>> LibraryFolders()
+        {
+            return _syncAutoCollectionsManager.GetLibraryFolders()
+                .Select(f => new LibraryFolderInfo { Library = f.Library, Path = f.Path })
+                .ToList();
+        }
+
+        /// <summary>
         /// Lists the sub-folders of a folder with how many movies and series each holds, for
         /// picking the ones that become collections.
         /// </summary>
@@ -151,7 +170,12 @@ namespace Jellyfin.Plugin.AutoCollections.Api
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public ActionResult<List<SubFolderInfo>> SubFolders([FromQuery] string path, [FromQuery] MediaTypeFilter mediaType = MediaTypeFilter.All)
         {
-            var folders = _syncAutoCollectionsManager.ListSubFolders(new FolderCollectionSource { Path = path ?? string.Empty, MediaType = mediaType });
+            if (string.IsNullOrWhiteSpace(path) || _syncAutoCollectionsManager.FindLibraryFor(path) == null)
+            {
+                return NotFound(new { Message = "This folder is not inside a Jellyfin library: " + path });
+            }
+
+            var folders = _syncAutoCollectionsManager.ListSubFolders(new FolderCollectionSource { Path = path, MediaType = mediaType });
             if (folders == null)
             {
                 return NotFound(new { Message = "Folder not found or not readable by the server: " + path });
