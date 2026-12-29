@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Oreo81/jellyfin-plugin-autocollection-custom/main/Jellyfin.Plugin.AutoCollections/Images/AutoCollectionImage.jpg",
     "versions": [
       {
+        "version": "1.0.4.0",
+        "changelog": "Option to hide the Collections library from My media on the home page.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/Oreo81/jellyfin-plugin-autocollection-custom/releases/download/v1.0.4.0/autocollection-custom_1.0.4.0.zip",
+        "checksum": "df19b85e056e00b29ddc8b6314a0f113",
+        "timestamp": "2026-12-29T17:14:05Z"
+      },
+      {
         "version": "1.0.3.0",
         "changelog": "Collections tab: right click on a collection opens the usual menu (edit images, metadata, refresh...); the tab updates after an edit.",
         "targetAbi": "10.11.0.0",

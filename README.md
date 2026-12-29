@@ -21,6 +21,8 @@ with its own id, so it can be installed on its own.
   listing every collection. Needs the
   [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) plugin;
   can be turned off and renamed in the settings.
+- **My media**: an option hides Jellyfin's *Collections* library from the *My media* sections of
+  the home page (also needs File Transformation).
 - A **Preview** button shows what a rule would add and remove before anything is written.
 
 Every rule is re-evaluated on each run (every 24 h by default, or from the settings page).

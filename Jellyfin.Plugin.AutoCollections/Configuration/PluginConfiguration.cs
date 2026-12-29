@@ -188,6 +188,10 @@ namespace Jellyfin.Plugin.AutoCollections.Configuration
 
         // Label of that tab.
         public string HomeTabTitle { get; set; } = "Collections";
+
+        // Whether Jellyfin's Collections library keeps its tile in the My media sections of
+        // the home page (both the normal and the small version).
+        public bool ShowInMyMedia { get; set; } = true;
         
         // Keep these for backward compatibility but they won't be used
         [Obsolete("Use TitleMatchPairs instead")]

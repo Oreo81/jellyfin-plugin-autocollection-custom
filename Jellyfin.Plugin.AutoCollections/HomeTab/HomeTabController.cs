@@ -25,7 +25,8 @@ namespace Jellyfin.Plugin.AutoCollections.HomeTab
             return new HomeTabSettings
             {
                 Enabled = config?.ShowHomeTab ?? false,
-                Title = string.IsNullOrWhiteSpace(config?.HomeTabTitle) ? "Collections" : config.HomeTabTitle.Trim()
+                Title = string.IsNullOrWhiteSpace(config?.HomeTabTitle) ? "Collections" : config.HomeTabTitle.Trim(),
+                ShowInMyMedia = config?.ShowInMyMedia ?? true
             };
         }
     }
@@ -40,5 +41,8 @@ namespace Jellyfin.Plugin.AutoCollections.HomeTab
 
         /// <summary>Gets or sets the tab label.</summary>
         public string Title { get; set; } = "Collections";
+
+        /// <summary>Gets or sets a value indicating whether the Collections library stays in My media.</summary>
+        public bool ShowInMyMedia { get; set; } = true;
     }
 }

@@ -44,6 +44,36 @@
         return state.configPromise;
     }
 
+    // Hides the Collections library in My media (tiles and the small buttons) when the
+    // setting says so. Its id comes from the user's views; plain CSS does the rest.
+    const MY_MEDIA_STYLE_ID = 'autoCollectionsMyMediaStyle';
+    async function applyMyMedia(config) {
+        let style = document.getElementById(MY_MEDIA_STYLE_ID);
+        if (config.ShowInMyMedia !== false) {
+            style?.remove();
+            return;
+        }
+        if (!state.boxSetsViewId) {
+            const views = await ApiClient.getUserViews({}, ApiClient.getCurrentUserId()).catch(() => null);
+            const view = views && (views.Items || []).find((v) => v.CollectionType === 'boxsets');
+            if (!view) {
+                return;
+            }
+            state.boxSetsViewId = String(view.Id).replace(/[^0-9a-fA-F-]/g, '');
+        }
+        const id = state.boxSetsViewId;
+        const css = '.homeSectionsContainer .card[data-id="' + id + '" i],\n'
+            + '.homeSectionsContainer a.homeLibraryButton[href*="' + id + '" i] { display: none !important; }';
+        if (!style) {
+            style = document.createElement('style');
+            style.id = MY_MEDIA_STYLE_ID;
+            document.head.appendChild(style);
+        }
+        if (style.textContent !== css) {
+            style.textContent = css;
+        }
+    }
+
     function removeTab() {
         document.getElementById(BUTTON_ID)?.remove();
         document.getElementById(CONTENT_ID)?.remove();
@@ -59,6 +89,7 @@
         if (!isHomePage()) {
             return;
         }
+        loadConfig().then(applyMyMedia);
 
         const favorites = document.getElementById('favoritesTab');
         const slider = document.querySelector('.skinHeader .emby-tabs-slider') || document.querySelector('.emby-tabs-slider');
