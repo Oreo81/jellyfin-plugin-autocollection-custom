@@ -1,7 +1,7 @@
 ---
 name: "jellyfin-plugin-autocollection-custom"
 guid: "fa69fbb4-1422-4738-a6a1-102a2815eb52"
-version: "1.0.2.0"
+version: "1.0.3.0"
 jellyfin_version: "10.11.0"
 owner: "Oreo81"
 nicename: "Auto Collections Custom"

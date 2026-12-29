@@ -131,7 +131,10 @@
             ? count + (count > 1 ? ' éléments' : ' élément')
             : '';
 
-        return '<div class="card portraitCard card-hoverable" data-id="' + escapeHtml(item.Id) + '">'
+        // data-id + data-serverid + data-type let jellyfin-web's item container open the usual
+        // context menu on right click (edit images, metadata, refresh...).
+        return '<div class="card portraitCard card-hoverable" data-id="' + escapeHtml(item.Id)
+            + '" data-serverid="' + escapeHtml(serverId) + '" data-type="BoxSet" data-isfolder="true">'
             + '<div class="cardBox cardBox-bottompadded">'
             + '<div class="cardScalable">'
             + '<div class="cardPadder cardPadder-portrait"></div>'
@@ -147,6 +150,36 @@
             + '</div></div>';
     }
 
+    async function fetchCollections(userId) {
+        const result = await ApiClient.getItems(userId, {
+            IncludeItemTypes: 'BoxSet',
+            Recursive: true,
+            SortBy: 'SortName',
+            SortOrder: 'Ascending',
+            Fields: 'PrimaryImageAspectRatio,ChildCount',
+            ImageTypeLimit: 1,
+            EnableImageTypes: 'Primary'
+        });
+        return (result && result.Items) || [];
+    }
+
+    // After an edit from the context menu (new image, deletion...), jellyfin-web asks the
+    // container to refresh itself: tell it how to reload and draw the cards.
+    function wireItemsContainer(content, userId) {
+        const container = content.querySelector('.itemsContainer');
+        if (!container) {
+            return;
+        }
+        container.fetchData = () => fetchCollections(userId);
+        container.getItemsHtml = (items) => items.map(cardHtml).join('');
+        container.afterRefresh = (items) => {
+            const count = content.querySelector('.autoCollectionsCount');
+            if (count) {
+                count.textContent = '(' + ((items && items.length) || 0) + ')';
+            }
+        };
+    }
+
     async function render(content, config) {
         const userId = ApiClient.getCurrentUserId();
         // Re-render on every visit (cheap) but never twice at the same time.
@@ -156,16 +189,7 @@
         state.renderedFor = 'loading';
 
         try {
-            const result = await ApiClient.getItems(userId, {
-                IncludeItemTypes: 'BoxSet',
-                Recursive: true,
-                SortBy: 'SortName',
-                SortOrder: 'Ascending',
-                Fields: 'PrimaryImageAspectRatio,ChildCount',
-                ImageTypeLimit: 1,
-                EnableImageTypes: 'Primary'
-            });
-            const items = (result && result.Items) || [];
+            const items = await fetchCollections(userId);
             const title = escapeHtml(config.Title || 'Collections');
 
             content.innerHTML = '<div class="sections"><div class="verticalSection">'
@@ -173,9 +197,10 @@
                 + '<h2 class="sectionTitle sectionTitle-cards">' + title
                 + ' <span class="autoCollectionsCount" style="opacity:.6;font-weight:normal">(' + items.length + ')</span></h2></div>'
                 + (items.length
-                    ? '<div class="itemsContainer vertical-wrap padded-left padded-right">' + items.map(cardHtml).join('') + '</div>'
+                    ? '<div is="emby-itemscontainer" class="itemsContainer vertical-wrap padded-left padded-right">' + items.map(cardHtml).join('') + '</div>'
                     : '<p class="padded-left">Aucune collection pour le moment.</p>')
                 + '</div></div>';
+            wireItemsContainer(content, userId);
             state.renderedFor = userId;
         } catch (error) {
             console.error('AutoCollections: could not list collections', error);
